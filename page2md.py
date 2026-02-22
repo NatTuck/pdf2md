@@ -9,12 +9,12 @@ from pathlib import Path
 
 def run_command(cmd: list[str], description: str) -> str:
     """Run a command and return stdout, or exit on failure."""
-    print(f"{description}...")
+    print(f"{description}...", file=sys.stderr)
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
-        print(f"Error: {description} failed.")
+        print(f"Error: {description} failed.", file=sys.stderr)
         if result.stderr:
-            print(result.stderr)
+            print(result.stderr, file=sys.stderr)
         sys.exit(1)
     return result.stdout
 
@@ -25,19 +25,13 @@ def extract_page_as_md(pdf_path: str, page_num: int, output_path: str, endpoint:
     output_path = Path(output_path)
     
     if not pdf_path.exists():
-        print(f"Error: PDF file '{pdf_path}' not found.")
+        print(f"Error: PDF file '{pdf_path}' not found.", file=sys.stderr)
         sys.exit(1)
     
     tmp_dir = Path("/home/nat/Code/pdf2md/tmp")
     tmp_dir.mkdir(parents=True, exist_ok=True)
     
-    raw_md = tmp_dir / f"page_{page_num}_raw.md"
     png = tmp_dir / f"page_{page_num}.png"
-    
-    run_command(
-        ["python3", "page2rawmd.py", str(pdf_path), str(page_num), str(raw_md)],
-        f"Extracting page {page_num} as raw markdown",
-    )
     
     run_command(
         ["python3", "page2png.py", str(pdf_path), str(page_num), str(png)],
@@ -47,8 +41,7 @@ def extract_page_as_md(pdf_path: str, page_num: int, output_path: str, endpoint:
     result = subprocess.run(
         [
             "python3",
-            "md_png2md.py",
-            str(raw_md),
+            "png2md.py",
             str(png),
             "--endpoint",
             endpoint,
@@ -58,15 +51,16 @@ def extract_page_as_md(pdf_path: str, page_num: int, output_path: str, endpoint:
     )
     
     if result.returncode != 0:
-        print(f"Error: Failed to clean page {page_num}.")
+        print(f"Error: Failed to convert page {page_num} to markdown.", file=sys.stderr)
         if result.stderr:
-            print(result.stderr)
+            print(result.stderr, file=sys.stderr)
         sys.exit(1)
     
     cleaned_md = result.stdout.strip()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(cleaned_md, encoding="utf-8")
-    print(f"Page {page_num} cleaned and saved to {output_path}")
+    print(cleaned_md)
+    print(f"Page {page_num} converted to markdown: {output_path}", file=sys.stderr)
 
 
 def main():
